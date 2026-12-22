@@ -1,0 +1,24 @@
+
+
+GET http://localhost:5000/api/db-test
+Content-Type: application/json
+
+### Signup
+POST http://localhost:5000/api/auth/signup
+Content-Type: application/json
+
+{
+  "name": "Mouli",
+  "email": "mouli.test@example.com",
+  "password": "Mouli@12345"
+}
+
+
+### Login
+POST http://localhost:5000/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "mouli.test@example.com",
+  "password": "Mouli@12345"
+}
