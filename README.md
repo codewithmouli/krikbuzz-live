@@ -159,7 +159,7 @@ Install the following before running the application:
 ### 1. Clone the repository
 
 ```bash
-git clone YOUR_GITHUB_REPOSITORY_URL
+git clone https://github.com/codewithmouli/krikbuzz-live.git
 cd krikbuzz-live
 ```
 
@@ -332,3 +332,4 @@ These are production-scaling considerations rather than currently implemented fe
 ## Project Objective
 
 The objective of Krikbuzz Live is to demonstrate how modern full-stack technologies, real-time communication, AI integration and interactive user experiences can be combined to build an engaging live cricket platform.
+
