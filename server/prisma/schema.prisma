@@ -1,5 +1,4 @@
 
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -16,6 +15,13 @@ enum UserRole {
 
 enum MatchStatus {
   LIVE
+  COMPLETED
+}
+
+enum MatchPhase {
+  FIRST_INNINGS
+  INNINGS_BREAK
+  SECOND_INNINGS
   COMPLETED
 }
 
@@ -44,48 +50,66 @@ model User {
 }
 
 model Match {
-  id           String      @id
-  title        String
-  status       MatchStatus @default(LIVE)
-  currentInnings Int       @default(1)
-  totalRuns    Int         @default(0)
-  wickets      Int         @default(0)
-  legalBalls   Int         @default(0)
-  createdAt    DateTime    @default(now())
-  updatedAt    DateTime    @updatedAt
+  id                    String      @id
+  title                 String
+  status                MatchStatus @default(LIVE)
+  phase                 MatchPhase  @default(FIRST_INNINGS)
 
-  balls        Ball[]
-  predictions  Prediction[]
-  chatMessages ChatMessage[]
+  // Identifies the current ODI cycle.
+  cycleNumber           Int         @default(0)
+
+  // Current innings scoreboard.
+  currentInnings        Int         @default(1)
+  totalRuns             Int         @default(0)
+  wickets               Int         @default(0)
+  legalBalls            Int         @default(0)
+
+  // First innings summary and second innings target.
+  firstInningsRuns      Int?
+  firstInningsWickets   Int?
+  firstInningsLegalBalls Int?
+  target                Int?
+
+  // Match result displayed when an ODI finishes.
+  result                String?     @db.VarChar(255)
+
+  createdAt             DateTime    @default(now())
+  updatedAt             DateTime    @updatedAt
+
+  balls                 Ball[]
+  predictions           Prediction[]
+  chatMessages          ChatMessage[]
 }
 
 model Ball {
   id             Int      @id @default(autoincrement())
   matchId        String
+  cycleNumber    Int      @default(0)
   seq            Int
-  innings        Int
-  overNumber     Int
-  deliveryInOver Int
-  runs           Int
-  batterRuns     Int      @default(0)
-  extraRuns      Int      @default(0)
-  extraType      String?
-  isLegal        Boolean  @default(true)
-  isWicket       Boolean  @default(false)
-  wicketType     String?
-  createdAt      DateTime @default(now())
+  innings         Int
+  overNumber      Int
+  deliveryInOver  Int
+  runs            Int
+  batterRuns      Int      @default(0)
+  extraRuns       Int      @default(0)
+  extraType       String?
+  isLegal         Boolean  @default(true)
+  isWicket        Boolean  @default(false)
+  wicketType      String?
+  createdAt       DateTime @default(now())
 
-  match          Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
-  commentary     Commentary?
+  match           Match       @relation(fields: [matchId], references: [id], onDelete: Cascade)
+  commentary      Commentary?
 
   @@unique([matchId, seq])
-  @@index([matchId, innings, overNumber])
+  @@index([matchId, cycleNumber, innings, overNumber])
 }
 
 model Prediction {
   id          String           @id @default(cuid())
   userId      String
   matchId     String
+  cycleNumber Int              @default(0)
   innings     Int
   overNumber  Int
   bucket      PredictionBucket
@@ -95,8 +119,8 @@ model Prediction {
   user        User  @relation(fields: [userId], references: [id], onDelete: Cascade)
   match       Match @relation(fields: [matchId], references: [id], onDelete: Cascade)
 
-  @@unique([userId, matchId, innings, overNumber])
-  @@index([matchId, points])
+  @@unique([userId, matchId, cycleNumber, innings, overNumber])
+  @@index([matchId, cycleNumber, points])
 }
 
 model ChatMessage {

@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import api from "../services/api";
 
 function FanChat({ matchId, latestChatMessage }) {
@@ -9,28 +9,49 @@ function FanChat({ matchId, latestChatMessage }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState("");
 
-  // Add a message only if it is not already in the chat
-  const addMessage = (newMessage) => {
+  // Merge messages without duplicates.
+  const mergeMessages = useCallback((previousMessages, newMessages) => {
+    const messageMap = new Map();
+
+    previousMessages.forEach((message) => {
+      if (message?.id) {
+        messageMap.set(message.id, message);
+      }
+    });
+
+    newMessages.forEach((message) => {
+      if (message?.id) {
+        messageMap.set(message.id, message);
+      }
+    });
+
+    return Array.from(messageMap.values()).sort((a, b) => {
+      return new Date(a.createdAt || 0) - new Date(b.createdAt || 0);
+    });
+  }, []);
+
+  // Add a message without removing messages already received.
+  const addMessage = useCallback((newMessage) => {
     if (!newMessage?.id) return;
 
-    setMessages((previousMessages) => {
-      const alreadyExists = previousMessages.some(
-        (message) => message.id === newMessage.id
-      );
+    setMessages((previousMessages) =>
+      mergeMessages(previousMessages, [newMessage])
+    );
+  }, [mergeMessages]);
 
-      if (alreadyExists) {
-        return previousMessages;
-      }
-
-      return [...previousMessages, newMessage];
-    });
-  };
-
-  // Load previously approved chat messages
-  const fetchMessages = async () => {
+  // Load previously approved messages.
+  const fetchMessages = useCallback(async () => {
     try {
       const response = await api.get(`/matches/${matchId}/chat`);
-      setMessages(response.data.messages || []);
+
+      const historyMessages = response.data.messages || [];
+
+      // Merge instead of replacing: WebSocket messages may
+      // have arrived while this request was still running.
+      setMessages((previousMessages) =>
+        mergeMessages(previousMessages, historyMessages)
+      );
+
       setError("");
     } catch (err) {
       console.error("Chat loading error:", err);
@@ -38,37 +59,78 @@ function FanChat({ matchId, latestChatMessage }) {
     } finally {
       setLoading(false);
     }
-  };
+  }, [matchId, mergeMessages]);
 
+  // Reset and load messages when the selected match changes.
   useEffect(() => {
-    if (matchId) {
-      setLoading(true);
-      fetchMessages();
+    if (!matchId) {
+      setMessages([]);
+      setLoading(false);
+      return;
     }
-  }, [matchId]);
 
-  // Add messages received through WebSocket
+    let active = true;
+
+    setMessages([]);
+    setLoading(true);
+    setError("");
+
+    const load = async () => {
+      try {
+        const response = await api.get(`/matches/${matchId}/chat`);
+
+        if (!active) return;
+
+        const historyMessages = response.data.messages || [];
+
+        setMessages((previousMessages) =>
+          mergeMessages(previousMessages, historyMessages)
+        );
+      } catch (err) {
+        if (!active) return;
+
+        console.error("Chat loading error:", err);
+        setError("Unable to load chat messages.");
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      active = false;
+    };
+  }, [matchId, mergeMessages]);
+
+  // Add messages received through WebSocket.
   useEffect(() => {
     if (latestChatMessage?.matchId === matchId) {
       addMessage(latestChatMessage);
     }
-  }, [latestChatMessage, matchId]);
+  }, [latestChatMessage, matchId, addMessage]);
 
-  // Send a new chat message
+  // Send a new chat message.
   const sendMessage = async (event) => {
     event.preventDefault();
 
-    if (!text.trim()) {
+    const trimmedText = text.trim();
+
+    if (!trimmedText) {
       setError("Please enter a message.");
       return;
     }
+
+    if (sending) return;
 
     try {
       setSending(true);
       setError("");
 
       const response = await api.post(`/matches/${matchId}/chat`, {
-        text: text.trim()
+        text: trimmedText
       });
 
       addMessage(response.data.message);
@@ -93,9 +155,13 @@ function FanChat({ matchId, latestChatMessage }) {
 
       {loading && <p>Loading messages...</p>}
 
-      {error && <p className="error">{error}</p>}
+      {error && <p className="error" role="alert">{error}</p>}
 
-      <div className="fan-chat-messages">
+      <div
+        className="fan-chat-messages"
+        aria-live="polite"
+        aria-label="Fan chat messages"
+      >
         {!loading && messages.length === 0 && (
           <p>No messages yet. Start the conversation!</p>
         )}
@@ -114,10 +180,12 @@ function FanChat({ matchId, latestChatMessage }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
           placeholder="Write a message..."
+          aria-label="Write a chat message"
           maxLength={1000}
+          disabled={sending}
         />
 
-        <button type="submit" disabled={sending}>
+        <button type="submit" disabled={sending || !text.trim()}>
           {sending ? "Sending..." : "Send"}
         </button>
       </form>

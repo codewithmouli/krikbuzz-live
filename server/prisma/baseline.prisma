@@ -1,0 +1,116 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model ball {
+  id             Int         @id @default(autoincrement())
+  matchId        String
+  seq            Int
+  innings        Int
+  overNumber     Int
+  deliveryInOver Int
+  runs           Int
+  batterRuns     Int         @default(0)
+  extraRuns      Int         @default(0)
+  extraType      String?
+  isLegal        Boolean     @default(true)
+  isWicket       Boolean     @default(false)
+  wicketType     String?
+  createdAt      DateTime    @default(now())
+  match          match       @relation(fields: [matchId], references: [id], onDelete: Cascade, map: "Ball_matchId_fkey")
+  commentary     commentary?
+
+  @@unique([matchId, seq], map: "Ball_matchId_seq_key")
+  @@index([matchId, innings, overNumber], map: "Ball_matchId_innings_overNumber_idx")
+}
+
+model chatmessage {
+  id               String                       @id
+  userId           String
+  matchId          String
+  text             String                       @db.VarChar(1000)
+  moderationStatus chatmessage_moderationStatus @default(PENDING)
+  createdAt        DateTime                     @default(now())
+  match            match                        @relation(fields: [matchId], references: [id], onDelete: Cascade, map: "ChatMessage_matchId_fkey")
+  user             user                         @relation(fields: [userId], references: [id], onDelete: Cascade, map: "ChatMessage_userId_fkey")
+
+  @@index([matchId, createdAt], map: "ChatMessage_matchId_createdAt_idx")
+  @@index([userId], map: "ChatMessage_userId_fkey")
+}
+
+model commentary {
+  id        String   @id
+  ballId    Int      @unique(map: "Commentary_ballId_key")
+  text      String   @db.Text
+  createdAt DateTime @default(now())
+  ball      ball     @relation(fields: [ballId], references: [id], onDelete: Cascade, map: "Commentary_ballId_fkey")
+}
+
+model match {
+  id             String        @id
+  title          String
+  status         match_status  @default(LIVE)
+  currentInnings Int           @default(1)
+  totalRuns      Int           @default(0)
+  wickets        Int           @default(0)
+  legalBalls     Int           @default(0)
+  createdAt      DateTime      @default(now())
+  updatedAt      DateTime
+  ball           ball[]
+  chatmessage    chatmessage[]
+  prediction     prediction[]
+}
+
+model prediction {
+  id         String            @id
+  userId     String
+  matchId    String
+  innings    Int
+  overNumber Int
+  bucket     prediction_bucket
+  points     Int               @default(0)
+  createdAt  DateTime          @default(now())
+  match      match             @relation(fields: [matchId], references: [id], onDelete: Cascade, map: "Prediction_matchId_fkey")
+  user       user              @relation(fields: [userId], references: [id], onDelete: Cascade, map: "Prediction_userId_fkey")
+
+  @@unique([userId, matchId, innings, overNumber], map: "Prediction_userId_matchId_innings_overNumber_key")
+  @@index([matchId, points], map: "Prediction_matchId_points_idx")
+}
+
+model user {
+  id           String        @id
+  name         String
+  email        String        @unique(map: "User_email_key")
+  passwordHash String
+  role         user_role     @default(FAN)
+  createdAt    DateTime      @default(now())
+  chatmessage  chatmessage[]
+  prediction   prediction[]
+}
+
+enum match_status {
+  LIVE
+  COMPLETED
+}
+
+enum chatmessage_moderationStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum user_role {
+  FAN
+  ADMIN
+}
+
+enum prediction_bucket {
+  ZERO_TO_FIVE
+  SIX_TO_TEN
+  ELEVEN_PLUS
+}

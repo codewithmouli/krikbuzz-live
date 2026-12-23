@@ -32,10 +32,10 @@ const {
 
 const router = express.Router();
 
-// Get all matches
+// Get all matches.
 router.get("/", getMatches);
 
-// Admin-only match simulation
+// Admin-only match simulation.
 router.post(
   "/:id/simulate",
   authenticateToken,
@@ -43,16 +43,22 @@ router.post(
   simulateMatch
 );
 
-// Get balls for a particular match
+// Get balls for a particular match.
 router.get("/:id/balls", getMatchBalls);
 
-// Add a new ball to a match
-router.post("/:id/balls", addBall);
+// Only admins can manually add a ball.
+// The automatic demo simulator uses recordBall() internally.
+router.post(
+  "/:id/balls",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  addBall
+);
 
-// Get AI commentary for a particular match
+// Get AI commentary for a particular match.
 router.get("/:id/commentary", getMatchCommentary);
 
-// Ask an AI-powered question about a match
+// Ask an AI-powered question about a match.
 router.post("/:id/ask", askMatchQuestion);
 
 module.exports = router;

@@ -9,6 +9,12 @@ import FanChat from "./components/FanChat";
 import PredictionPanel from "./components/PredictionPanel";
 import "./App.css";
 
+function formatOvers(legalBalls = 0) {
+  const overs = Math.floor(legalBalls / 6);
+  const balls = legalBalls % 6;
+  return `${overs}.${balls}`;
+}
+
 function App() {
   const [matches, setMatches] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -62,20 +68,41 @@ function App() {
     fetchMatches();
   }, []);
 
+  // Always prioritise the permanent demo match.
   const liveMatch =
-    matches.find((match) => match.status === "LIVE") || matches[0];
+    matches.find((match) => match.id === "demo") ||
+    matches.find((match) => match.status === "LIVE") ||
+    matches[0];
 
   const {
     latestBall,
     latestChatMessage,
+    matchState,
     connectionStatus
   } = useLiveMatch(liveMatch?.id);
 
+  // Refresh scoreboard when a new ball arrives.
   useEffect(() => {
     if (latestBall) {
       fetchMatches();
     }
   }, [latestBall]);
+
+  // Apply real-time match state from WebSocket.
+  const displayedLiveMatch =
+    liveMatch &&
+    matchState &&
+    matchState.id === liveMatch.id
+      ? { ...liveMatch, ...matchState }
+      : liveMatch;
+
+  // Predictions are allowed only during active innings.
+  const canPredict =
+    displayedLiveMatch &&
+    (
+      displayedLiveMatch.phase === "FIRST_INNINGS" ||
+      displayedLiveMatch.phase === "SECOND_INNINGS"
+    );
 
   return (
     <div className="app">
@@ -109,60 +136,131 @@ function App() {
         )}
 
         <div className="match-list">
-          {matches.map((match) => (
-            <div className="match-card" key={match.id}>
-              <div className="match-header">
-                <span>{match.title}</span>
-                <span className="live-status">{match.status}</span>
-              </div>
+          {matches.map((match) => {
+            const isSelectedMatch =
+              match.id === displayedLiveMatch?.id;
 
-              <h3>
-                {match.totalRuns}/{match.wickets}
-              </h3>
+            const displayMatch = isSelectedMatch
+              ? displayedLiveMatch
+              : match;
 
-              <p>Overs: {match.overs}</p>
+            const legalBalls = displayMatch.legalBalls || 0;
+            const totalRuns = displayMatch.totalRuns || 0;
 
-              <p>
-                Run Rate:{" "}
-                {Number(match.currentRunRate).toFixed(2)}
-              </p>
+            const runRate =
+              legalBalls > 0
+                ? (totalRuns / (legalBalls / 6)).toFixed(2)
+                : "0.00";
 
-              <p>Innings: {match.currentInnings}</p>
+            return (
+              <div className="match-card" key={match.id}>
+                <div className="match-header">
+                  <span>{displayMatch.title}</span>
 
-              {latestBall && match.id === liveMatch?.id && (
-                <p className="latest-ball">
-                  Latest delivery: {latestBall.runs} run(s)
-                  {latestBall.isWicket ? " - WICKET!" : ""}
-                  {" | "}Ball #{latestBall.seq}
+                  <span className="live-status">
+                    {displayMatch.status}
+                  </span>
+                </div>
+
+                <h3>
+                  {totalRuns}/{displayMatch.wickets}
+                </h3>
+
+                <p>
+                  Overs: {formatOvers(legalBalls)}
                 </p>
-              )}
-            </div>
-          ))}
+
+                <p>
+                  Run Rate: {runRate}
+                </p>
+
+                <p>
+                  Innings: {displayMatch.currentInnings}
+                </p>
+
+                {displayMatch.phase && (
+                  <p>
+                    Phase:{" "}
+                    {displayMatch.phase.replaceAll("_", " ")}
+                  </p>
+                )}
+
+                {displayMatch.cycleNumber !== undefined && (
+                  <p>
+                    Match Cycle: {displayMatch.cycleNumber}
+                  </p>
+                )}
+
+                {displayMatch.firstInningsRuns !== null &&
+                  displayMatch.firstInningsRuns !== undefined && (
+                    <p>
+                      First Innings Score:{" "}
+                      {displayMatch.firstInningsRuns}/
+                      {displayMatch.firstInningsWickets}
+                    </p>
+                  )}
+
+                {displayMatch.target !== null &&
+                  displayMatch.target !== undefined && (
+                    <p>
+                      Target: {displayMatch.target} runs
+                    </p>
+                  )}
+
+                {displayMatch.phase === "INNINGS_BREAK" && (
+                  <p>
+                    Innings break. Second innings starting soon.
+                  </p>
+                )}
+
+                {displayMatch.phase === "COMPLETED" && (
+                  <p className="match-result">
+                    Result: {displayMatch.result || "Match completed"}
+                  </p>
+                )}
+
+                {latestBall && isSelectedMatch && (
+                  <p className="latest-ball">
+                    Latest delivery: {latestBall.runs} run(s)
+                    {latestBall.isWicket ? " - WICKET!" : ""}
+                    {" | "}Ball #{latestBall.seq}
+                  </p>
+                )}
+              </div>
+            );
+          })}
         </div>
 
-        {liveMatch && (
+        {displayedLiveMatch && (
           <>
             <CommentaryPanel
-              matchId={liveMatch.id}
+              matchId={displayedLiveMatch.id}
               latestBall={latestBall}
+              cycleNumber={displayedLiveMatch.cycleNumber}
             />
 
-            <MatchAssistant matchId={liveMatch.id} />
+            <MatchAssistant
+              matchId={displayedLiveMatch.id}
+            />
 
-            {user && (
+            {user && canPredict && (
               <PredictionPanel
-  matchId={liveMatch.id}
-  currentInnings={liveMatch.currentInnings}
-  legalBalls={liveMatch.legalBalls}
-  latestBall={latestBall}
-/>
+                matchId={displayedLiveMatch.id}
+                currentInnings={displayedLiveMatch.currentInnings}
+                legalBalls={displayedLiveMatch.legalBalls}
+                latestBall={latestBall}
+                cycleNumber={displayedLiveMatch.cycleNumber}
+              />
             )}
 
             <section className="account-section">
               {user ? (
                 <>
                   <h2>Welcome, {user.name}!</h2>
-                  <p>You are logged in to Krikbuzz Live.</p>
+
+                  <p>
+                    You are logged in to Krikbuzz Live.
+                  </p>
 
                   <button
                     type="button"
@@ -172,7 +270,7 @@ function App() {
                   </button>
 
                   <FanChat
-                    matchId={liveMatch.id}
+                    matchId={displayedLiveMatch.id}
                     latestChatMessage={latestChatMessage}
                   />
                 </>

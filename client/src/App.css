@@ -1,4 +1,8 @@
 
+/* ========================================
+   KRIKBUZZ LIVE - MAIN STYLES
+======================================== */
+
 * {
   margin: 0;
   padding: 0;
@@ -13,23 +17,33 @@ body {
 
 .app {
   min-height: 100vh;
+  background:
+    radial-gradient(ellipse at top, rgba(255, 70, 85, 0.07), transparent 45%),
+    #0b1018;
 }
 
-/* NAVBAR */
+/* ========================================
+   NAVBAR
+======================================== */
 
 .navbar {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 22px 7%;
-  background: #111925;
+  padding: 18px max(4%, calc((100% - 1480px) / 2));
+  background: rgba(17, 25, 37, 0.97);
   border-bottom: 1px solid #263241;
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  backdrop-filter: blur(12px);
 }
 
 .navbar h1 {
   color: #ff4655;
   font-size: 25px;
   letter-spacing: 1.5px;
+  font-weight: 800;
 }
 
 .navbar span {
@@ -38,43 +52,55 @@ body {
   letter-spacing: 2px;
 }
 
-/* DASHBOARD */
+/* ========================================
+   DASHBOARD
+======================================== */
 
 .dashboard {
-  width: 86%;
-  max-width: 1250px;
-  margin: 55px auto;
+  width: 92%;
+  max-width: 1480px;
+  margin: 30px auto 50px;
 }
 
-.dashboard h2 {
-  font-size: 32px;
-  margin-bottom: 10px;
+.dashboard > h2 {
+  font-size: 30px;
+  margin-bottom: 8px;
+  letter-spacing: -0.5px;
 }
 
 .subtitle {
   color: #9ba8b8;
-  margin-bottom: 35px;
+  margin-bottom: 18px;
+  font-size: 14px;
+  line-height: 1.5;
 }
 
-/* MATCH CARDS */
+/* ========================================
+   MATCH CARDS
+======================================== */
 
 .match-list {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(270px, 1fr));
-  gap: 22px;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 16px;
+  margin-top: 18px;
 }
 
 .match-card {
-  background: #151f2c;
+  position: relative;
+  overflow: hidden;
+  background: linear-gradient(145deg, #182433, #121c28);
   border: 1px solid #293747;
   border-radius: 14px;
-  padding: 24px;
-  transition: transform 0.2s ease, border-color 0.2s ease;
+  padding: 21px;
+  transition: transform 0.2s ease, border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .match-card:hover {
-  transform: translateY(-5px);
-  border-color: #ff4655;
+  transform: translateY(-2px);
+  border-color: #ff5967;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2);
 }
 
 .match-header {
@@ -84,7 +110,8 @@ body {
   gap: 12px;
   color: #dce3eb;
   font-size: 14px;
-  margin-bottom: 25px;
+  font-weight: 600;
+  margin-bottom: 17px;
 }
 
 .live-status {
@@ -92,34 +119,52 @@ body {
   font-size: 11px;
   font-weight: bold;
   letter-spacing: 1px;
+  white-space: nowrap;
 }
 
 .match-card h3 {
-  font-size: 38px;
-  margin-bottom: 18px;
+  font-size: 40px;
+  margin-bottom: 12px;
   color: #ffffff;
+  letter-spacing: -1px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
 }
 
 .match-card p {
   color: #aab6c5;
-  margin-top: 12px;
-  font-size: 14px;
+  margin-top: 9px;
+  font-size: 13px;
+}
+
+.match-result {
+  color: #35d07f !important;
+  font-weight: 700;
+  line-height: 1.5;
 }
 
 .latest-ball {
-  margin-top: 20px;
-  padding: 12px;
+  margin-top: 15px;
+  padding: 10px 12px;
   background: #202e3d;
   border-radius: 8px;
   color: #ffffff !important;
+  line-height: 1.5;
 }
 
-/* WEBSOCKET STATUS */
+/* ========================================
+   WEBSOCKET STATUS
+======================================== */
 
 .connection-status {
-  margin-bottom: 25px;
+  display: inline-block;
+  margin-bottom: 12px;
   color: #aab6c5;
-  font-size: 14px;
+  font-size: 12px;
+  background: #151f2c;
+  border: 1px solid #293747;
+  padding: 7px 11px;
+  border-radius: 8px;
 }
 
 .connected {
@@ -137,11 +182,13 @@ body {
   font-weight: bold;
 }
 
-/* ERROR AND SUCCESS */
+/* ========================================
+   ERROR AND SUCCESS
+======================================== */
 
 .error {
   color: #ff5967;
-  margin-bottom: 15px;
+  margin-bottom: 12px;
   font-weight: bold;
 }
 
@@ -150,36 +197,82 @@ body {
   background: rgba(53, 208, 127, 0.09);
   border: 1px solid rgba(53, 208, 127, 0.25);
   border-radius: 8px;
-  padding: 12px 15px;
-  margin-top: 16px;
-  font-size: 14px;
+  padding: 10px 13px;
+  margin-top: 13px;
+  font-size: 13px;
   line-height: 1.5;
 }
 
-/* LIVE COMMENTARY */
+/* ========================================
+   SHARED FEATURE PANELS
+======================================== */
 
-.commentary-panel {
-  margin-top: 40px;
-  padding: 28px;
-  background: #151f2c;
+.commentary-panel,
+.assistant-panel,
+.prediction-panel,
+.account-section {
+  margin-top: 20px;
+  padding: 22px;
+  background: linear-gradient(145deg, #151f2c, #121b27);
   border: 1px solid #293747;
   border-radius: 14px;
+  min-width: 0;
+}
+
+.commentary-panel h2,
+.assistant-panel h2,
+.prediction-panel h2,
+.account-section h2 {
+  color: #ffffff;
+  font-size: 21px;
+  margin-bottom: 10px;
+}
+
+/* ========================================
+   LIVE COMMENTARY - COMPACT LAYOUT
+======================================== */
+
+.commentary-panel {
+  margin-top: 22px;
 }
 
 .commentary-panel h2 {
-  font-size: 23px;
-  margin-bottom: 24px;
-  color: #ffffff;
+  margin-bottom: 7px;
 }
 
+.commentary-panel .subtitle {
+  margin-bottom: 14px;
+  font-size: 13px;
+}
+
+/* Keep commentary inside a scrollable area */
 .commentary-list {
   display: flex;
   flex-direction: column;
-  gap: 15px;
+  gap: 8px;
+  max-height: 360px;
+  overflow-y: auto;
+  padding-right: 5px;
+  scrollbar-width: thin;
+  scrollbar-color: #465568 #151f2c;
+}
+
+.commentary-list::-webkit-scrollbar {
+  width: 6px;
+}
+
+.commentary-list::-webkit-scrollbar-track {
+  background: #151f2c;
+  border-radius: 10px;
+}
+
+.commentary-list::-webkit-scrollbar-thumb {
+  background: #465568;
+  border-radius: 10px;
 }
 
 .commentary-item {
-  padding: 17px;
+  padding: 11px 14px;
   background: #202e3d;
   border-left: 3px solid #ff4655;
   border-radius: 8px;
@@ -188,54 +281,60 @@ body {
 .commentary-ball {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 5px;
   color: #aab6c5;
-  font-size: 13px;
+  font-size: 12px;
+  font-weight: 600;
 }
 
-.commentary-ball span {
-  color: #ff5967;
-  font-weight: bold;
+.commentary-ball span:first-child {
+  color: #aab6c5;
+}
+
+.delivery-wicket {
+  color: #ff6464 !important;
+  font-weight: 800;
+}
+
+.delivery-boundary {
+  color: #55d6a0 !important;
+  font-weight: 800;
+}
+
+.delivery-normal {
+  color: #d6deea !important;
+  font-weight: 700;
 }
 
 .commentary-item p {
   color: #f5f7fa;
-  line-height: 1.6;
-  font-size: 14px;
+  line-height: 1.5;
+  font-size: 13px;
 }
 
-/* AI MATCH ASSISTANT */
-
-.assistant-panel {
-  margin-top: 30px;
-  padding: 28px;
-  background: #151f2c;
-  border: 1px solid #293747;
-  border-radius: 14px;
-}
-
-.assistant-panel h2 {
-  color: #ffffff;
-  font-size: 23px;
-  margin-bottom: 12px;
-}
+/* ========================================
+   AI MATCH ASSISTANT
+======================================== */
 
 .assistant-panel > p {
   color: #aab6c5;
   line-height: 1.6;
-  margin-bottom: 22px;
+  margin-bottom: 16px;
+  font-size: 14px;
 }
 
 .assistant-panel form {
   display: flex;
-  gap: 12px;
+  gap: 10px;
 }
 
 .assistant-panel input {
   flex: 1;
   min-width: 0;
-  padding: 14px;
+  padding: 12px 14px;
   color: #ffffff;
   background: #202e3d;
   border: 1px solid #39495a;
@@ -248,13 +347,18 @@ body {
 }
 
 .assistant-panel button {
-  padding: 14px 24px;
+  padding: 12px 21px;
   color: #ffffff;
   background: #ff4655;
   border: none;
   border-radius: 8px;
   cursor: pointer;
   font-weight: bold;
+  transition: background 0.2s ease;
+}
+
+.assistant-panel button:hover:not(:disabled) {
+  background: #e93646;
 }
 
 .assistant-panel button:disabled {
@@ -263,8 +367,8 @@ body {
 }
 
 .assistant-answer {
-  margin-top: 22px;
-  padding: 18px;
+  margin-top: 17px;
+  padding: 15px;
   background: #202e3d;
   border-left: 3px solid #35d07f;
   border-radius: 8px;
@@ -275,51 +379,39 @@ body {
 }
 
 .assistant-answer p {
-  margin-top: 10px;
+  margin-top: 8px;
   color: #f5f7fa;
   line-height: 1.6;
 }
 
-/* OVER PREDICTION CHALLENGE */
-
-.prediction-panel {
-  margin-top: 30px;
-  padding: 28px;
-  background: #151f2c;
-  border: 1px solid #293747;
-  border-radius: 14px;
-}
-
-.prediction-panel h2 {
-  color: #ffffff;
-  font-size: 23px;
-  margin-bottom: 12px;
-}
+/* ========================================
+   OVER PREDICTION CHALLENGE
+======================================== */
 
 .prediction-panel > p {
   color: #aab6c5;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.6;
-  margin-bottom: 12px;
+  margin-bottom: 9px;
 }
 
 .prediction-panel form {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 12px;
-  margin-top: 20px;
+  gap: 10px;
+  margin-top: 16px;
 }
 
 .prediction-panel label {
   color: #dce3eb;
-  font-size: 14px;
+  font-size: 13px;
   font-weight: 600;
 }
 
 .prediction-panel select {
-  min-width: 170px;
-  padding: 12px 15px;
+  min-width: 180px;
+  padding: 11px 13px;
   color: #ffffff;
   background: #202e3d;
   border: 1px solid #39495a;
@@ -338,7 +430,7 @@ body {
 }
 
 .prediction-panel button {
-  padding: 12px 22px;
+  padding: 11px 19px;
   color: #ffffff;
   background: #ff4655;
   border: none;
@@ -358,11 +450,13 @@ body {
   cursor: not-allowed;
 }
 
-/* FAN LEADERBOARD */
+/* ========================================
+   FAN LEADERBOARD
+======================================== */
 
 .leaderboard {
-  margin-top: 28px;
-  padding: 20px;
+  margin-top: 20px;
+  padding: 17px;
   background: #202e3d;
   border: 1px solid #39495a;
   border-radius: 10px;
@@ -370,14 +464,14 @@ body {
 
 .leaderboard h3 {
   color: #ffffff;
-  font-size: 19px;
-  margin-bottom: 18px;
+  font-size: 17px;
+  margin-bottom: 13px;
 }
 
 .leaderboard > p {
   color: #aab6c5;
-  font-size: 14px;
-  line-height: 1.6;
+  font-size: 13px;
+  line-height: 1.5;
 }
 
 .leaderboard-item {
@@ -385,13 +479,13 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
-  padding: 14px 15px;
-  margin-top: 10px;
+  padding: 11px 13px;
+  margin-top: 8px;
   background: #151f2c;
   border: 1px solid #293747;
   border-radius: 8px;
   color: #dce3eb;
-  font-size: 14px;
+  font-size: 13px;
 }
 
 .leaderboard-item strong {
@@ -399,140 +493,71 @@ body {
   white-space: nowrap;
 }
 
-/* ACCOUNT SECTION */
-
-.account-section {
-  margin-top: 30px;
-  padding: 28px;
-  background: #151f2c;
-  border: 1px solid #293747;
-  border-radius: 14px;
-}
+/* ========================================
+   ACCOUNT SECTION
+======================================== */
 
 .account-section h2 {
-  color: #ffffff;
-  font-size: 23px;
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 
 .account-section p {
   color: #aab6c5;
-  margin-bottom: 12px;
-  line-height: 1.6;
+  margin-bottom: 10px;
+  line-height: 1.5;
 }
 
-.account-section button {
-  padding: 11px 20px;
+.account-section > button {
+  padding: 10px 18px;
   background: #ff4655;
   color: #ffffff;
   border: none;
-  border-radius: 7px;
+  border-radius: 8px;
   cursor: pointer;
   font-weight: bold;
 }
 
-/* RESPONSIVE DESIGN */
-
-@media (max-width: 768px) {
-  .dashboard {
-    width: 90%;
-    margin: 35px auto;
-  }
-
-  .match-list {
-    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
-  }
-
-  .commentary-panel,
-  .assistant-panel,
-  .prediction-panel,
-  .account-section {
-    padding: 20px;
-  }
-
-  .prediction-panel form {
-    align-items: stretch;
-    flex-direction: column;
-  }
-
-  .prediction-panel select,
-  .prediction-panel button {
-    width: 100%;
-  }
-}
-
-@media (max-width: 600px) {
-  .navbar {
-    padding: 18px 5%;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 10px;
-  }
-
-  .navbar h1 {
-    font-size: 22px;
-  }
-
-  .navbar span {
-    font-size: 10px;
-  }
-
-  .dashboard h2 {
-    font-size: 26px;
-  }
-
-  .assistant-panel form {
-    flex-direction: column;
-  }
-
-  .assistant-panel button {
-    width: 100%;
-  }
-
-  .leaderboard-item {
-    font-size: 13px;
-  }
-}
-
-/* FAN COMMUNITY CHAT */
+/* ========================================
+   FAN COMMUNITY CHAT
+======================================== */
 
 .fan-chat {
-  margin-top: 25px;
-  padding: 22px;
+  margin-top: 20px;
+  padding: 18px;
   background: #202e3d;
   border: 1px solid #39495a;
-  border-radius: 12px;
+  border-radius: 11px;
 }
 
 .fan-chat h2 {
   color: #ffffff;
-  font-size: 21px;
-  margin-bottom: 10px;
+  font-size: 19px;
+  margin-bottom: 9px;
 }
 
 .fan-chat > p {
   color: #aab6c5;
-  font-size: 14px;
-  margin-bottom: 15px;
+  font-size: 13px;
+  margin-bottom: 13px;
 }
 
 .fan-chat-messages {
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  max-height: 300px;
+  gap: 9px;
+  max-height: 260px;
   overflow-y: auto;
-  margin-bottom: 18px;
+  margin-bottom: 15px;
 }
 
 .fan-chat-messages > p {
   color: #aab6c5;
-  font-size: 14px;
-  padding: 12px;
+  font-size: 13px;
+  padding: 10px;
 }
 
 .fan-chat-message {
-  padding: 13px 15px;
+  padding: 11px 13px;
   background: #151f2c;
   border: 1px solid #293747;
   border-radius: 8px;
@@ -541,26 +566,26 @@ body {
 .fan-chat-message strong {
   display: block;
   color: #ff5967;
-  font-size: 13px;
-  margin-bottom: 7px;
+  font-size: 12px;
+  margin-bottom: 5px;
 }
 
 .fan-chat-message p {
   color: #f5f7fa;
-  font-size: 14px;
+  font-size: 13px;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
 
 .fan-chat form {
   display: flex;
-  gap: 12px;
+  gap: 10px;
 }
 
 .fan-chat input {
   flex: 1;
   min-width: 0;
-  padding: 13px;
+  padding: 11px;
   color: #ffffff;
   background: #151f2c;
   border: 1px solid #39495a;
@@ -573,7 +598,7 @@ body {
 }
 
 .fan-chat button {
-  padding: 12px 22px;
+  padding: 11px 19px;
   color: #ffffff;
   background: #ff4655;
   border: none;
@@ -591,16 +616,149 @@ body {
   cursor: not-allowed;
 }
 
-@media (max-width: 600px) {
-  .fan-chat {
-    padding: 16px;
+/* ========================================
+   TABLET RESPONSIVENESS
+======================================== */
+
+@media (max-width: 900px) {
+  .dashboard {
+    width: 92%;
+    margin: 28px auto 45px;
   }
 
+  .match-list {
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  }
+
+  .commentary-panel,
+  .assistant-panel,
+  .prediction-panel,
+  .account-section {
+    padding: 19px;
+  }
+}
+
+/* ========================================
+   MOBILE RESPONSIVENESS
+======================================== */
+
+@media (max-width: 600px) {
+  .navbar {
+    padding: 15px 5%;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+  }
+
+  .navbar h1 {
+    font-size: 21px;
+  }
+
+  .navbar span {
+    font-size: 10px;
+  }
+
+  .dashboard {
+    width: 92%;
+    margin: 23px auto 35px;
+  }
+
+  .dashboard > h2 {
+    font-size: 25px;
+  }
+
+  .subtitle {
+    font-size: 13px;
+    margin-bottom: 16px;
+  }
+
+  .match-list {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .match-card {
+    padding: 18px;
+  }
+
+  .match-card h3 {
+    font-size: 35px;
+  }
+
+  .commentary-panel,
+  .assistant-panel,
+  .prediction-panel,
+  .account-section {
+    padding: 16px;
+    margin-top: 17px;
+  }
+
+  .commentary-panel h2,
+  .assistant-panel h2,
+  .prediction-panel h2,
+  .account-section h2 {
+    font-size: 19px;
+  }
+
+  .commentary-list {
+    max-height: 300px;
+  }
+
+  .commentary-item {
+    padding: 10px 11px;
+  }
+
+  .commentary-item p {
+    font-size: 12px;
+  }
+
+  .assistant-panel form,
   .fan-chat form {
     flex-direction: column;
   }
 
+  .assistant-panel button,
   .fan-chat button {
     width: 100%;
+  }
+
+  .prediction-panel form {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .prediction-panel select,
+  .prediction-panel button {
+    width: 100%;
+  }
+
+  .leaderboard-item {
+    font-size: 12px;
+  }
+
+  .fan-chat {
+    padding: 14px;
+  }
+}
+
+/* ========================================
+   SMALL MOBILE SCREENS
+======================================== */
+
+@media (max-width: 360px) {
+  .dashboard > h2 {
+    font-size: 23px;
+  }
+
+  .match-header {
+    font-size: 12px;
+  }
+
+  .match-card h3 {
+    font-size: 32px;
+  }
+
+  .commentary-ball {
+    font-size: 11px;
   }
 }

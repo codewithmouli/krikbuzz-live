@@ -2,7 +2,8 @@
 const prisma = require("../config/database");
 
 const {
-  broadcastBall
+  broadcastBall,
+  broadcastMatchState
 } = require("../sockets/websocketServer");
 
 const {
@@ -13,7 +14,6 @@ const {
   createBallCommentary
 } = require("../services/commentaryService");
 
-// Allowed types of extra runs
 const ALLOWED_EXTRA_TYPES = [
   "WIDE",
   "NO_BALL",
@@ -22,7 +22,6 @@ const ALLOWED_EXTRA_TYPES = [
   "PENALTY"
 ];
 
-// Allowed types of dismissals
 const ALLOWED_WICKET_TYPES = [
   "BOWLED",
   "CAUGHT",
@@ -34,15 +33,17 @@ const ALLOWED_WICKET_TYPES = [
   "OBSTRUCTING_FIELD"
 ];
 
-// Create an error with an HTTP status
+const MAX_OVERS = 50;
+const MAX_WICKETS = 10;
+const MAX_LEGAL_BALLS = MAX_OVERS * 6;
+
 function createHttpError(status, message) {
   const error = new Error(message);
   error.status = status;
   return error;
 }
 
-// Store one ball and run all related processing
-// This function is shared by the normal ball API and simulator.
+// Store a delivery and update the ODI state atomically.
 async function recordBall(matchId, ballData) {
   const {
     innings,
@@ -57,10 +58,20 @@ async function recordBall(matchId, ballData) {
     wicketType
   } = ballData;
 
-  // Store ball and update scoreboard atomically
-  const result = await prisma.$transaction(async (tx) => {
+  if (
+    !Number.isInteger(innings) ||
+    !Number.isInteger(overNumber) ||
+    !Number.isInteger(deliveryInOver) ||
+    innings < 1 ||
+    innings > 2 ||
+    overNumber < 0 ||
+    overNumber >= MAX_OVERS
+  ) {
+    throw createHttpError(400, "Invalid ODI delivery position.");
+  }
 
-    // Lock the match row until this transaction finishes
+  const result = await prisma.$transaction(async (tx) => {
+    // Lock the match row to prevent concurrent scoreboard updates.
     await tx.$queryRaw`
       SELECT id
       FROM \`Match\`
@@ -68,13 +79,8 @@ async function recordBall(matchId, ballData) {
       FOR UPDATE
     `;
 
-    // Recheck match status after acquiring the lock
     const currentMatch = await tx.match.findUnique({
-      where: { id: matchId },
-      select: {
-        id: true,
-        status: true
-      }
+      where: { id: matchId }
     });
 
     if (!currentMatch) {
@@ -82,13 +88,44 @@ async function recordBall(matchId, ballData) {
     }
 
     if (currentMatch.status !== "LIVE") {
+      throw createHttpError(400, "Match is not live.");
+    }
+
+    if (
+      currentMatch.phase !== "FIRST_INNINGS" &&
+      currentMatch.phase !== "SECOND_INNINGS"
+    ) {
       throw createHttpError(
         400,
-        "Cannot add balls to a completed match."
+        "The match is not accepting deliveries in this phase."
       );
     }
 
-    // Read the latest sequence after acquiring the lock
+    if (innings !== currentMatch.currentInnings) {
+      throw createHttpError(
+        400,
+        "Delivery innings does not match the current innings."
+      );
+    }
+
+    if (
+      (innings === 1 && currentMatch.phase !== "FIRST_INNINGS") ||
+      (innings === 2 && currentMatch.phase !== "SECOND_INNINGS")
+    ) {
+      throw createHttpError(400, "Invalid innings phase.");
+    }
+
+    if (
+      currentMatch.wickets >= MAX_WICKETS ||
+      currentMatch.legalBalls >= MAX_LEGAL_BALLS
+    ) {
+      throw createHttpError(
+        400,
+        "The innings has already reached its limit."
+      );
+    }
+
+    // Read the global sequence number across all ODI cycles.
     const lastBall = await tx.ball.findFirst({
       where: { matchId },
       orderBy: { seq: "desc" },
@@ -97,10 +134,11 @@ async function recordBall(matchId, ballData) {
 
     const nextSeq = lastBall ? lastBall.seq + 1 : 1;
 
-    // Create the new ball
+    // Save the delivery with its cycle number.
     const ball = await tx.ball.create({
       data: {
         matchId,
+        cycleNumber: currentMatch.cycleNumber,
         seq: nextSeq,
         innings,
         overNumber,
@@ -115,37 +153,112 @@ async function recordBall(matchId, ballData) {
       }
     });
 
-    // Update the scoreboard
-    const updatedMatch = await tx.match.update({
+    // RETIRED_HURT does not count as a wicket.
+    const countsAsWicket =
+      isWicket && wicketType !== "RETIRED_HURT";
+
+    // Update the current innings scoreboard.
+    let updatedMatch = await tx.match.update({
       where: { id: matchId },
       data: {
-        currentInnings: innings,
         totalRuns: { increment: runs },
-        wickets: { increment: isWicket ? 1 : 0 },
+        wickets: { increment: countsAsWicket ? 1 : 0 },
         legalBalls: { increment: isLegal ? 1 : 0 }
       }
     });
 
+    const inningsFinished =
+      updatedMatch.wickets >= MAX_WICKETS ||
+      updatedMatch.legalBalls >= MAX_LEGAL_BALLS;
+
+    let targetReached = false;
+    let inningsEnded = false;
+
+    if (innings === 1 && inningsFinished) {
+      // Save first innings and prepare the chase.
+      updatedMatch = await tx.match.update({
+        where: { id: matchId },
+        data: {
+          phase: "INNINGS_BREAK",
+          currentInnings: 2,
+          firstInningsRuns: updatedMatch.totalRuns,
+          firstInningsWickets: updatedMatch.wickets,
+          firstInningsLegalBalls: updatedMatch.legalBalls,
+          target: updatedMatch.totalRuns + 1,
+          totalRuns: 0,
+          wickets: 0,
+          legalBalls: 0
+        }
+      });
+
+      inningsEnded = true;
+    }
+
+    if (innings === 2) {
+      targetReached =
+        updatedMatch.totalRuns >= (currentMatch.target || Infinity);
+
+      const chaseFinished =
+        targetReached || inningsFinished;
+
+      if (chaseFinished) {
+        let matchResult;
+
+        if (targetReached) {
+          const wicketsRemaining =
+            MAX_WICKETS - updatedMatch.wickets;
+
+          matchResult =
+            `Team 2 won by ${wicketsRemaining} wicket(s).`;
+        } else if (
+          updatedMatch.totalRuns === currentMatch.firstInningsRuns
+        ) {
+          matchResult = "Match tied.";
+        } else {
+          const runsDifference =
+            currentMatch.firstInningsRuns - updatedMatch.totalRuns;
+
+          matchResult =
+            `Team 1 won by ${runsDifference} run(s).`;
+        }
+
+        updatedMatch = await tx.match.update({
+          where: { id: matchId },
+          data: {
+            phase: "COMPLETED",
+            status: "COMPLETED",
+            result: matchResult
+          }
+        });
+
+        inningsEnded = true;
+      }
+    }
+
     return {
       ball,
-      updatedMatch
+      updatedMatch,
+      inningsEnded,
+      targetReached
     };
   });
 
-  // Broadcast the ball after its database transaction succeeds
+  // Broadcast the saved delivery.
   try {
     broadcastBall(result.ball);
   } catch (error) {
     console.error("Ball broadcast error:", error.message);
   }
 
-  // Generate commentary in the background
+  // Broadcast the latest scoreboard and match phase.
+  try {
+    broadcastMatchState(result.updatedMatch);
+  } catch (error) {
+    console.error("Match state broadcast error:", error.message);
+  }
+
+  // Generate commentary without blocking the next delivery.
   createBallCommentary(result.ball, result.updatedMatch)
-    .then((commentary) => {
-      console.log(
-        `Commentary saved for ball ${result.ball.seq}: ${commentary.text}`
-      );
-    })
     .catch((error) => {
       console.error(
         "Background commentary error:",
@@ -153,31 +266,33 @@ async function recordBall(matchId, ballData) {
       );
     });
 
-  // Check whether the over has reached six legal deliveries
+  // Score predictions after six legal balls OR when the innings ends.
   let predictionScoring = null;
 
   try {
     const legalBallsInOver = await prisma.ball.count({
       where: {
         matchId,
+        cycleNumber: result.ball.cycleNumber,
         innings,
         overNumber,
         isLegal: true
       }
     });
 
-    if (legalBallsInOver >= 6) {
+    const overFinished =
+      legalBallsInOver >= 6 || result.inningsEnded;
+
+    if (overFinished) {
       predictionScoring = await scoreCompletedOver(
         matchId,
         innings,
-        overNumber
+        overNumber,
+        result.ball.cycleNumber
       );
     }
-  } catch (scoringError) {
-    console.error(
-      "Prediction scoring error:",
-      scoringError
-    );
+  } catch (error) {
+    console.error("Prediction scoring error:", error);
   }
 
   return {
@@ -187,15 +302,13 @@ async function recordBall(matchId, ballData) {
   };
 }
 
-// Calculate scoreboard details for API responses
+// Format scoreboard information for API responses.
 function formatScore(match) {
   return {
     totalRuns: match.totalRuns,
     wickets: match.wickets,
     legalBalls: match.legalBalls,
-
     overs: `${Math.floor(match.legalBalls / 6)}.${match.legalBalls % 6}`,
-
     currentRunRate:
       match.legalBalls > 0
         ? Number(
@@ -226,7 +339,6 @@ async function addBall(req, res) {
       wicketType = null
     } = req.body;
 
-    // Validate numeric values
     if (
       !Number.isInteger(innings) ||
       !Number.isInteger(overNumber) ||
@@ -240,11 +352,11 @@ async function addBall(req, res) {
       });
     }
 
-    // Validate score values
     if (
       innings < 1 ||
-      innings > 4 ||
+      innings > 2 ||
       overNumber < 0 ||
+      overNumber >= MAX_OVERS ||
       deliveryInOver < 1 ||
       deliveryInOver > 10 ||
       runs < 0 ||
@@ -257,7 +369,6 @@ async function addBall(req, res) {
       });
     }
 
-    // Validate boolean values
     if (
       typeof isLegal !== "boolean" ||
       typeof isWicket !== "boolean"
@@ -267,7 +378,6 @@ async function addBall(req, res) {
       });
     }
 
-    // Validate extra type
     if (
       extraType !== null &&
       !ALLOWED_EXTRA_TYPES.includes(extraType)
@@ -277,7 +387,6 @@ async function addBall(req, res) {
       });
     }
 
-    // Validate wicket type
     if (
       wicketType !== null &&
       !ALLOWED_WICKET_TYPES.includes(wicketType)
@@ -287,14 +396,12 @@ async function addBall(req, res) {
       });
     }
 
-    // A wicket must have a wicket type
     if (isWicket && !wicketType) {
       return res.status(400).json({
         message: "Wicket type is required when a wicket occurs."
       });
     }
 
-    // Wide and no-ball deliveries cannot be legal balls
     if (
       (extraType === "WIDE" || extraType === "NO_BALL") &&
       isLegal
@@ -321,6 +428,7 @@ async function addBall(req, res) {
       message: "Ball added successfully.",
       ball: result.ball,
       score: formatScore(result.updatedMatch),
+      match: result.updatedMatch,
       predictionScoring: result.predictionScoring
     });
 
@@ -337,5 +445,6 @@ async function addBall(req, res) {
 
 module.exports = {
   addBall,
-  recordBall
+  recordBall,
+  formatScore
 };

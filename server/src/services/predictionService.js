@@ -1,7 +1,7 @@
 
 const prisma = require("../config/database");
 
-// Convert actual over runs into a prediction bucket
+// Convert actual over runs into a prediction bucket.
 function getActualBucket(totalRuns) {
   if (totalRuns <= 5) {
     return "ZERO_TO_FIVE";
@@ -14,7 +14,7 @@ function getActualBucket(totalRuns) {
   return "ELEVEN_PLUS";
 }
 
-// Calculate points based on the fan's prediction
+// Calculate points based on the fan's prediction.
 function calculatePoints(predictedBucket, actualBucket) {
   const buckets = [
     "ZERO_TO_FIVE",
@@ -36,44 +36,46 @@ function calculatePoints(predictedBucket, actualBucket) {
   return 0;
 }
 
-// Score all predictions for a completed over
-async function scoreCompletedOver(matchId, innings, overNumber) {
+// Score predictions for one completed over
+// within a specific ODI cycle.
+async function scoreCompletedOver(
+  matchId,
+  innings,
+  overNumber,
+  cycleNumber = 0
+) {
   return prisma.$transaction(async (tx) => {
-    // Retrieve all balls from the completed over
     const balls = await tx.ball.findMany({
       where: {
         matchId,
+        cycleNumber,
         innings,
         overNumber
       }
     });
 
-    // Do not score an empty over
     if (balls.length === 0) {
       return {
         message: "No balls found for this over."
       };
     }
 
-    // Calculate total runs from all deliveries
     const totalRuns = balls.reduce(
       (sum, ball) => sum + ball.runs,
       0
     );
 
-    // Determine the actual runs bucket
     const actualBucket = getActualBucket(totalRuns);
 
-    // Retrieve predictions for this over
     const predictions = await tx.prediction.findMany({
       where: {
         matchId,
+        cycleNumber,
         innings,
         overNumber
       }
     });
 
-    // Update points for each prediction
     for (const prediction of predictions) {
       const points = calculatePoints(
         prediction.bucket,
@@ -92,6 +94,9 @@ async function scoreCompletedOver(matchId, innings, overNumber) {
 
     return {
       message: "Over predictions scored successfully.",
+      cycleNumber,
+      innings,
+      overNumber,
       totalRuns,
       actualBucket,
       predictionsScored: predictions.length

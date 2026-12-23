@@ -1,109 +1,136 @@
 
-const { GoogleGenerativeAI } = require("@google/generative-ai");
 const prisma = require("../config/database");
 
-// Initialize Gemini
-const genAI = new GoogleGenerativeAI(
-  process.env.GEMINI_API_KEY || ""
-);
+const GEMINI_EVERY_N_BALLS = 12;
+const GEMINI_COOLDOWN_MS = 15 * 60 * 60 * 1000;
 
-// Generate a basic factual commentary if Gemini is unavailable
-function createFallbackCommentary(ball, match) {
+let geminiPausedUntil = 0;
+
+function getFallbackCommentary(ball) {
   if (ball.isWicket) {
-    return `WICKET! A ${ball.wicketType.toLowerCase().replace(/_/g, " ")} dismissal. The batting side loses a wicket.`;
+    return `WICKET! ${ball.wicketType || "A dismissal"}! The batting side loses a wicket.`;
+  }
+
+  if (ball.extraType === "WIDE") {
+    return "Wide ball! An extra run is added to the scoreboard.";
+  }
+
+  if (ball.extraType === "NO_BALL") {
+    return "No-ball! An extra run is awarded to the batting side.";
   }
 
   if (ball.runs === 0) {
-    return "No runs from that delivery. The bowler keeps the scoring under control.";
+    return "Dot ball! No runs from that delivery. The bowler keeps the scoring under control.";
   }
 
-  if (ball.runs === 4) {
-    return "FOUR! A boundary adds four runs to the scoreboard.";
-  }
-
-  if (ball.runs === 6) {
+  if (ball.batterRuns === 6) {
     return "SIX! Maximum runs from that delivery.";
   }
 
-  return `${ball.runs} run${ball.runs === 1 ? "" : "s"} added. The scoreboard now reads ${match.totalRuns}/${match.wickets}.`;
-}
-
-// Generate commentary using Gemini
-async function generateAICommentary(ball, match) {
-  if (!process.env.GEMINI_API_KEY) {
-    throw new Error("GEMINI_API_KEY is not configured.");
+  if (ball.batterRuns === 4) {
+    return "FOUR! Excellent shot, racing away to the boundary.";
   }
 
-  const model = genAI.getGenerativeModel({
-    model: "gemini-3.8-flash"
-  });
+  return `${ball.runs} run${ball.runs === 1 ? "" : "s"} added.`;
+}
+
+async function generateGeminiCommentary(ball, match) {
+  const apiKey = process.env.GEMINI_API_KEY;
+
+  if (!apiKey) {
+    return null;
+  }
 
   const prompt = `
 You are a professional cricket commentator.
 
-Write one short, engaging live cricket commentary sentence
-using ONLY the following verified match data.
-
-Innings: ${ball.innings}
-Over: ${ball.overNumber}
-Delivery: ${ball.deliveryInOver}
-Runs on this ball: ${ball.runs}
+Match: ${match.title}
+Current score: ${match.totalRuns}/${match.wickets}
+Delivery: ${ball.overNumber}.${ball.deliveryInOver}
+Runs: ${ball.runs}
 Batter runs: ${ball.batterRuns}
 Extra runs: ${ball.extraRuns}
+Extra type: ${ball.extraType || "NONE"}
 Wicket: ${ball.isWicket}
-Wicket type: ${ball.wicketType || "None"}
-Total score: ${match.totalRuns}/${match.wickets}
-Legal balls: ${match.legalBalls}
+Wicket type: ${ball.wicketType || "NONE"}
 
-Rules:
-- Do not invent players, teams, shots or events.
-- Do not invent match statistics.
-- Keep commentary under 30 words.
-- Return only the commentary sentence.
+Write one short, natural cricket commentary sentence.
+Do not invent player names or match details.
 `;
 
-  const result = await model.generateContent(prompt);
-
-  return result.response.text().trim();
-}
-
-// Generate and save commentary for one ball
-async function createBallCommentary(ball, match) {
-  let commentaryText;
-
   try {
-    commentaryText = await generateAICommentary(ball, match);
-
-    if (!commentaryText) {
-      throw new Error("Gemini returned empty commentary.");
-    }
-
-    console.log("AI commentary generated successfully.");
-
-  } catch (error) {
-    console.error(
-      "AI commentary unavailable. Using fallback:",
-      error.message
+    const response = await fetch(
+      "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent?key=" + apiKey,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          contents: [
+            {
+              parts: [{ text: prompt }]
+            }
+          ]
+        })
+      }
     );
 
-    commentaryText = createFallbackCommentary(ball, match);
-  }
+    if (!response.ok) {
+      const errorText = await response.text();
 
-  // Save commentary linked to the ball
-  const commentary = await prisma.commentary.upsert({
-    where: {
-      ballId: ball.id
-    },
-    update: {
-      text: commentaryText
-    },
-    create: {
-      ballId: ball.id,
-      text: commentaryText
+      if (response.status === 429) {
+        geminiPausedUntil = Date.now() + GEMINI_COOLDOWN_MS;
+      }
+
+      throw new Error(`Gemini API error ${response.status}: ${errorText}`);
     }
-  });
 
-  return commentary;
+    const data = await response.json();
+
+    return data.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || null;
+  } catch (error) {
+    console.error("Gemini commentary unavailable:", error.message);
+    return null;
+  }
+}
+
+async function createBallCommentary(ball, match) {
+  try {
+    let commentary = getFallbackCommentary(ball);
+
+    const shouldTryGemini =
+      ball.seq % GEMINI_EVERY_N_BALLS === 0 &&
+      Date.now() >= geminiPausedUntil;
+
+    if (shouldTryGemini) {
+      const aiCommentary = await generateGeminiCommentary(ball, match);
+
+      if (aiCommentary) {
+        commentary = aiCommentary;
+      }
+    }
+
+    await prisma.commentary.upsert({
+      where: {
+        ballId: ball.id
+      },
+      update: {
+        text: commentary
+      },
+      create: {
+        ballId: ball.id,
+        text: commentary
+      }
+    });
+
+    console.log(`Commentary saved for ball ${ball.seq}: ${commentary}`);
+
+    return commentary;
+  } catch (error) {
+    console.error("Commentary save failed:", error);
+    return null;
+  }
 }
 
 module.exports = {

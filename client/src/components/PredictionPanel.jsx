@@ -6,7 +6,8 @@ function PredictionPanel({
   matchId,
   currentInnings,
   legalBalls,
-  latestBall
+  latestBall,
+  cycleNumber = 0
 }) {
   const [bucket, setBucket] = useState("ZERO_TO_FIVE");
   const [leaderboard, setLeaderboard] = useState([]);
@@ -18,7 +19,7 @@ function PredictionPanel({
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
 
-  // Find the next over and check the logged-in user's prediction
+  // Find the next available over in the current ODI cycle.
   const fetchNextOver = async () => {
     try {
       setOverLoading(true);
@@ -28,28 +29,32 @@ function PredictionPanel({
         `/matches/${matchId}/balls?since=0`
       );
 
-      const currentInningsBalls = response.data.balls.filter(
-        (ball) => ball.innings === currentInnings
+      const currentCycleBalls = response.data.balls.filter(
+        (ball) =>
+          ball.cycleNumber === cycleNumber &&
+          ball.innings === currentInnings
       );
 
       let targetOver = 0;
 
-      if (currentInningsBalls.length > 0) {
-        const latestBall = currentInningsBalls.reduce(
+      if (currentCycleBalls.length > 0) {
+        const latestCycleBall = currentCycleBalls.reduce(
           (latest, ball) =>
             ball.seq > latest.seq ? ball : latest
         );
 
-        targetOver = latestBall.overNumber + 1;
+        // The current over has already started.
+        // Predictions are for the following over.
+        targetOver = latestCycleBall.overNumber + 1;
       }
 
       setNextOver(targetOver);
 
-      // Check whether this fan has already predicted this over
       const predictionResponse = await api.get(
         `/matches/${matchId}/predictions/current`,
         {
           params: {
+            cycleNumber,
             innings: currentInnings,
             over: targetOver
           }
@@ -58,7 +63,9 @@ function PredictionPanel({
 
       if (predictionResponse.data.prediction) {
         setPredictionSubmitted(true);
-        setMessage("You have already submitted your prediction for this over.");
+        setMessage(
+          "You have already submitted your prediction for this over."
+        );
         setBucket(predictionResponse.data.prediction.bucket);
       } else {
         setPredictionSubmitted(false);
@@ -78,9 +85,11 @@ function PredictionPanel({
     }
   };
 
-  // Load leaderboard
+  // Load leaderboard for the current cycle.
   const fetchLeaderboard = async () => {
     try {
+      setLeaderboardLoading(true);
+
       const response = await api.get(
         `/matches/${matchId}/leaderboard`
       );
@@ -93,15 +102,20 @@ function PredictionPanel({
     }
   };
 
-  // Refresh prediction status when a new ball arrives
   useEffect(() => {
     if (matchId) {
       fetchNextOver();
       fetchLeaderboard();
     }
-  }, [matchId, currentInnings, legalBalls, latestBall?.seq]);
+  }, [
+    matchId,
+    currentInnings,
+    cycleNumber,
+    legalBalls,
+    latestBall?.seq
+  ]);
 
-  // Submit fan prediction
+  // Submit fan prediction.
   const submitPrediction = async (event) => {
     event.preventDefault();
 
@@ -117,6 +131,7 @@ function PredictionPanel({
       const response = await api.post(
         `/matches/${matchId}/predictions`,
         {
+          cycleNumber,
           innings: currentInnings,
           over: nextOver,
           bucket
@@ -138,8 +153,7 @@ function PredictionPanel({
       setError(errorMessage);
 
       if (err.response?.status === 409) {
-        setPredictionSubmitted(true);
-        setMessage("You have already submitted your prediction for this over.");
+        await fetchNextOver();
       }
 
     } finally {
@@ -156,7 +170,8 @@ function PredictionPanel({
       </p>
 
       <p>
-        Innings: {currentInnings} | Next over: {nextOver + 1}
+        Cycle: {cycleNumber} | Innings: {currentInnings} |
+        Next over: {nextOver + 1}
       </p>
 
       {overLoading ? (

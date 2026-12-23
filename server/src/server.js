@@ -24,10 +24,44 @@ const {
   attachWebSocketServer
 } = require("./sockets/websocketServer");
 
+// Import automatic demo match simulator controls
+const {
+  startDemoMatchSimulator,
+  pauseDemoMatchSimulator,
+  resumeDemoMatchSimulator,
+  isDemoMatchSimulatorPaused
+} = require("./services/demoMatchSimulator");
+
 const app = express();
 
-// Middleware
-app.use(cors());
+// CORS configuration
+const defaultOrigins = [
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+  "http://localhost:4173",
+  "http://127.0.0.1:4173"
+];
+
+const configuredOrigins = (process.env.CLIENT_URL || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+const allowedOrigins = new Set([
+  ...defaultOrigins,
+  ...configuredOrigins
+]);
+
+app.use(cors({
+  origin: (origin, callback) => {
+    if (!origin || allowedOrigins.has(origin)) {
+      return callback(null, true);
+    }
+
+    return callback(new Error("Origin not allowed by CORS."));
+  }
+}));
+
 app.use(express.json());
 app.use(helmet());
 
@@ -72,39 +106,43 @@ app.get("/api/db-test", async (req, res) => {
 });
 
 // Protected profile API
-app.get("/api/auth/profile", authenticateToken, async (req, res) => {
-  try {
-    const user = await prisma.user.findUnique({
-      where: {
-        id: req.user.userId
-      },
-      select: {
-        id: true,
-        name: true,
-        email: true,
-        role: true
-      }
-    });
+app.get(
+  "/api/auth/profile",
+  authenticateToken,
+  async (req, res) => {
+    try {
+      const user = await prisma.user.findUnique({
+        where: {
+          id: req.user.userId
+        },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+          role: true
+        }
+      });
 
-    if (!user) {
-      return res.status(404).json({
-        message: "User not found."
+      if (!user) {
+        return res.status(404).json({
+          message: "User not found."
+        });
+      }
+
+      res.status(200).json({
+        message: "Authentication successful!",
+        user
+      });
+
+    } catch (error) {
+      console.error(error);
+
+      res.status(500).json({
+        message: "Something went wrong."
       });
     }
-
-    res.status(200).json({
-      message: "Authentication successful!",
-      user
-    });
-
-  } catch (error) {
-    console.error(error);
-
-    res.status(500).json({
-      message: "Something went wrong."
-    });
   }
-});
+);
 
 // Admin-only dashboard API
 app.get(
@@ -119,33 +157,104 @@ app.get(
   }
 );
 
+// Admin-only: Pause automatic demo match simulation
+app.post(
+  "/api/admin/demo-simulator/pause",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  (req, res) => {
+    try {
+      pauseDemoMatchSimulator();
+
+      res.status(200).json({
+        status: "success",
+        message: "Demo match simulator paused.",
+        paused: isDemoMatchSimulatorPaused()
+      });
+
+    } catch (error) {
+      console.error("Simulator pause failed:", error);
+
+      res.status(500).json({
+        status: "error",
+        message: "Could not pause the demo simulator."
+      });
+    }
+  }
+);
+
+// Admin-only: Resume automatic demo match simulation
+app.post(
+  "/api/admin/demo-simulator/resume",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  (req, res) => {
+    try {
+      resumeDemoMatchSimulator();
+
+      res.status(200).json({
+        status: "success",
+        message: "Demo match simulator resumed.",
+        paused: isDemoMatchSimulatorPaused()
+      });
+
+    } catch (error) {
+      console.error("Simulator resume failed:", error);
+
+      res.status(500).json({
+        status: "error",
+        message: "Could not resume the demo simulator."
+      });
+    }
+  }
+);
+
+// Admin-only: Check automatic demo match simulation status
+app.get(
+  "/api/admin/demo-simulator/status",
+  authenticateToken,
+  authorizeRole("ADMIN"),
+  (req, res) => {
+    res.status(200).json({
+      status: "success",
+      paused: isDemoMatchSimulatorPaused()
+    });
+  }
+);
+
 // Home route
 app.get("/", (req, res) => {
   res.send("Welcome to Krikbuzz Live API!");
 });
 
-// Create a shared HTTP server for Express and WebSocket
+// Create shared HTTP server for Express and WebSocket
 const server = http.createServer(app);
 
-// Attach the WebSocket endpoint to the HTTP server
+// Attach WebSocket endpoint
 attachWebSocketServer(server);
 
-// Start server
+// Start backend server
 async function startServer() {
   try {
     if (!process.env.JWT_SECRET) {
       throw new Error("JWT_SECRET is missing from .env");
     }
 
+    // Connect to MySQL
     await prisma.$connect();
 
     console.log("MySQL database connected successfully!");
 
+    // Create demo match and start automatic ball simulation
+    await startDemoMatchSimulator();
+
     const PORT = process.env.PORT || 5000;
 
-    server.listen(PORT, () => {
+    // Start HTTP and WebSocket server
+    server.listen(PORT, "0.0.0.0", () => {
       console.log(`Krikbuzz Live server running on port ${PORT}`);
       console.log("WebSocket endpoint available at /ws");
+      console.log("Automatic demo match is running.");
     });
 
   } catch (error) {
