@@ -1,107 +1,132 @@
-
 # Krikbuzz Live 🏏
 
-**A Real-Time Cricket Experience Powered by React, Node.js, WebSockets and Generative AI**
+**A Real-Time Cricket Experience Powered by React, Node.js, WebSockets, MySQL and Generative AI**
 
-Krikbuzz Live is a full-stack live cricket application that delivers real-time match updates, ball-by-ball commentary, AI-powered match insights, interactive fan predictions, leaderboards and community chat.
+Krikbuzz Live is a full-stack, real-time cricket match platform that brings together live score updates, ball-by-ball commentary, AI-powered match insights, interactive fan predictions, leaderboards and community chat.
 
-The application combines real-time communication with AI-powered features to create an interactive experience for cricket fans.
+The application features an automatically running ODI demo match, real-time WebSocket communication, persistent match data and AI-assisted features to create an interactive experience for cricket fans.
 
 ## Features
 
 ### 1. Live Cricket Scoreboard
 
-- Live match scores and wickets.
-- Over-by-over and ball-by-ball updates.
+- Live match scores, wickets and overs.
+- Ball-by-ball and over-by-over updates.
 - Current run rate and innings information.
 - Latest delivery information.
+- First-innings summary and second-innings target.
+- Match result display.
 
-### 2. Real-Time Communication
+### 2. Automated ODI Demo Match
+
+- Permanent demo match with ID `demo`.
+- Automatically generates a simulated delivery every 3 seconds.
+- Supports two innings with a maximum of 50 overs per innings.
+- Ends an innings after 10 wickets or 50 overs.
+- Automatically transitions from the first innings to the innings break and second innings.
+- Calculates the chase target and match result.
+- Starts a new ODI cycle after displaying the previous result.
+- Preserves historical ball, prediction and commentary records across cycles.
+- Admin-controlled simulator pause, resume and status endpoints.
+
+### 3. Real-Time Communication
 
 - WebSocket-based live ball broadcasting.
 - Reconnection support.
 - Missed-ball replay using sequence numbers.
+- Ordered delivery updates.
 - Multiple simultaneous client connections.
 
-### 3. AI-Powered Commentary
+### 4. AI-Powered Commentary
 
-- Automatically generated ball commentary.
+- Automatically generated commentary based on match deliveries.
 - Commentary history for individual matches.
-- Gemini API integration with error handling.
+- Google Gemini API integration.
+- Deterministic fallback commentary when AI requests fail or quota limits are reached.
 
-### 4. AI Match Assistant
+### 5. AI Match Assistant
 
 - Ask natural-language questions about a live match.
-- Receive answers based on available match information.
+- Receive answers grounded in available match information.
 - Match-related question answering.
+- Avoids presenting unsupported information as match facts.
 
-### 5. Over Prediction Challenge
+### 6. Over Prediction Challenge
 
-- Predict runs scored in the upcoming over.
+- Predict the total runs scored in the upcoming over.
 - Three prediction categories:
   - 0–5 runs
   - 6–10 runs
   - 11+ runs
-- One submitted prediction per user per over.
-- Predictions are locked after submission.
+- One prediction per user, match, cycle, innings and over.
+- Predictions lock once the relevant over begins.
+- Predictions are scored after the over is completed.
 
 **Prediction scoring:**
 
-- Exact prediction: 10 points.
-- Adjacent prediction: 3 points.
-- Incorrect prediction: 0 points.
+| Prediction Result    | Points |
+| -------------------- | -----: |
+| Exact bucket         |     10 |
+| Adjacent bucket      |      3 |
+| Completely incorrect |      0 |
 
-### 6. Fan Leaderboard
+Predictions are associated with the relevant ODI cycle, so scores from different cycles remain separate.
+
+### 7. Fan Leaderboard
 
 - Displays fan rankings.
 - Shows accumulated prediction points.
 - Updates after completed-over prediction scoring.
+- Supports cycle-based prediction results.
 
-### 7. Fan Community Chat
+### 8. Fan Community Chat
 
 - Real-time fan messaging.
 - WebSocket message broadcasting.
 - Message persistence using MySQL.
 - AI-assisted message moderation.
 - Rate limiting to prevent chat spam.
+- Rejection of messages identified as violating moderation rules.
 
-### 8. Authentication and Authorization
+### 9. Authentication and Authorization
 
 - User registration and login.
 - Password hashing with bcrypt.
 - JWT-based authentication.
 - Role-based authorization for ADMIN and FAN users.
-- Protected admin match simulation endpoint.
+- Protected administrative endpoints.
 
-### 9. Admin Match Simulation
+### 10. Admin Match Controls
 
-- Admin-only match simulation.
-- Generates simulated cricket deliveries.
-- Updates match scores.
-- Broadcasts simulated balls through WebSockets.
-- Triggers commentary and prediction scoring.
+- Admin-only manual match simulation.
+- Automated demo simulator pause and resume.
+- Simulator status endpoint.
+- Protected access using JWT authentication and role authorization.
 
-### 10. Responsive UI
+### 11. Responsive UI
 
 - Responsive cricket dashboard.
-- Mobile-friendly match cards.
+- Live match information.
+- Commentary and AI assistant panels.
 - Prediction and leaderboard panels.
-- Responsive fan community chat.
+- Fan community chat.
+- Mobile-friendly layouts.
 
 ## Technology Stack
 
-| Layer                   | Technologies                |
-| ----------------------- | --------------------------- |
-| Frontend                | React, Vite, JavaScript     |
-| Styling                 | CSS                         |
-| Backend                 | Node.js, Express.js         |
-| Database                | MySQL                       |
-| ORM                     | Prisma                      |
-| Real-time communication | WebSocket (`ws`)          |
-| Authentication          | JWT, bcryptjs               |
-| AI integration          | Google Gemini API           |
-| Security                | Helmet, CORS, rate limiting |
-| API testing             | Postman, PowerShell         |
+| Layer                   | Technologies                    |
+| ----------------------- | ------------------------------- |
+| Frontend                | React, Vite, JavaScript         |
+| Styling                 | CSS                             |
+| Backend                 | Node.js, Express.js             |
+| Database                | MySQL                           |
+| ORM                     | Prisma                          |
+| Real-time communication | WebSocket (`ws`)              |
+| Authentication          | JWT, bcryptjs                   |
+| AI integration          | Google Gemini API               |
+| Security                | Helmet, CORS, rate limiting     |
+| Testing                 | Node.js test runner, PowerShell |
+| API testing             | Postman                         |
 
 ## Project Architecture
 
@@ -110,31 +135,36 @@ krikbuzz-live/
 │
 ├── client/
 │   ├── public/
-│   └── src/
-│       ├── components/
-│       │   ├── AuthPanel.jsx
-│       │   ├── CommentaryPanel.jsx
-│       │   ├── FanChat.jsx
-│       │   ├── MatchAssistant.jsx
-│       │   └── PredictionPanel.jsx
-│       ├── hooks/
-│       │   └── useLiveMatch.js
-│       ├── services/
-│       │   └── api.js
-│       ├── App.jsx
-│       ├── App.css
-│       └── main.jsx
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── AuthPanel.jsx
+│   │   │   ├── CommentaryPanel.jsx
+│   │   │   ├── FanChat.jsx
+│   │   │   ├── MatchAssistant.jsx
+│   │   │   └── PredictionPanel.jsx
+│   │   ├── hooks/
+│   │   │   └── useLiveMatch.js
+│   │   ├── services/
+│   │   │   └── api.js
+│   │   ├── App.jsx
+│   │   ├── App.css
+│   │   └── main.jsx
+│   ├── .env.example
+│   └── package.json
 │
 ├── server/
 │   ├── prisma/
-│   │   ├── schema.prisma
-│   │   └── seed.js
+│   │   ├── migrations/
+│   │   ├── baseline.prisma
+│   │   └── schema.prisma
 │   ├── src/
 │   │   ├── config/
 │   │   ├── controllers/
 │   │   ├── middleware/
 │   │   ├── routes/
 │   │   ├── services/
+│   │   │   ├── demoMatchSimulator.js
+│   │   │   └── predictionService.test.js
 │   │   ├── sockets/
 │   │   └── server.js
 │   ├── .env.example
@@ -152,7 +182,7 @@ Install the following before running the application:
 - Node.js and npm.
 - MySQL Server.
 - Git.
-- A Gemini API key for AI-powered features.
+- A Google Gemini API key for AI-powered features.
 
 ## Installation and Setup
 
@@ -163,9 +193,9 @@ git clone https://github.com/codewithmouli/krikbuzz-live.git
 cd krikbuzz-live
 ```
 
-### 2. Set up the MySQL database
+### 2. Create the MySQL database
 
-Create a MySQL database:
+Open MySQL Workbench or a MySQL terminal and execute:
 
 ```sql
 CREATE DATABASE krikbuzz_live;
@@ -173,7 +203,7 @@ CREATE DATABASE krikbuzz_live;
 
 ### 3. Configure backend environment variables
 
-Navigate to the server directory:
+Navigate to the backend directory:
 
 ```bash
 cd server
@@ -181,29 +211,38 @@ cd server
 
 Create a `.env` file using `.env.example` as a template.
 
-Configure the following variables:
+Configure:
 
 ```env
 PORT=5000
+CLIENT_URL=http://localhost:5173
 DATABASE_URL="mysql://YOUR_MYSQL_USER:YOUR_MYSQL_PASSWORD@localhost:3306/krikbuzz_live"
-JWT_SECRET=YOUR_SECURE_JWT_SECRET
+JWT_SECRET=YOUR_SECURE_RANDOM_SECRET
 GEMINI_API_KEY=YOUR_GEMINI_API_KEY
 ```
 
-Never upload actual credentials or API keys to GitHub.
+Replace the placeholder values with your own local configuration.
+
+**Important:** Never commit actual database credentials, JWT secrets or API keys to GitHub.
 
 ### 4. Install backend dependencies
+
+From the `server` directory:
 
 ```bash
 npm install
 ```
 
-Generate the Prisma client and synchronize the database schema:
+Generate the Prisma client and apply the committed database migrations:
 
 ```bash
 npx prisma generate
-npx prisma db push
+npx prisma migrate deploy
 ```
+
+The migration history includes the initial database baseline and the subsequent ODI-cycle schema changes.
+
+For future local schema development, use Prisma migrations rather than directly synchronizing the schema with `db push`.
 
 ### 5. Start the backend
 
@@ -225,47 +264,129 @@ The backend runs at:
 
 The WebSocket endpoint is:
 
-`ws://localhost:5000/ws`
+`ws://localhost:5000/ws?matchId=demo`
 
-### 6. Install frontend dependencies
+The automated demo simulator starts with the backend.
 
-Open another terminal:
+### 6. Configure frontend environment variables
+
+Open another terminal and navigate to the client directory:
 
 ```bash
 cd client
+```
+
+Create a `.env` file using `.env.example` as a template.
+
+Configure:
+
+```env
+VITE_API_URL=http://localhost:5000
+VITE_WS_URL=ws://localhost:5000
+```
+
+### 7. Install frontend dependencies
+
+```bash
 npm install
 ```
 
-### 7. Start the frontend
+### 8. Start the frontend
 
 ```bash
 npm run dev
 ```
 
-Open:
+Open the application:
 
 `http://localhost:5173`
 
 ## Important API Endpoints
 
-| Method | Endpoint                         | Description                    |
-| ------ | -------------------------------- | ------------------------------ |
-| GET    | `/api/health`                  | Health check                   |
-| GET    | `/api/matches`                 | Retrieve matches               |
-| GET    | `/api/matches/:id/balls`       | Retrieve ball history          |
-| POST   | `/api/matches/:id/balls`       | Add a ball                     |
-| GET    | `/api/matches/:id/commentary`  | Retrieve commentary            |
-| POST   | `/api/matches/:id/ask`         | Ask match-related questions    |
-| POST   | `/api/matches/:id/simulate`    | Admin-only simulation          |
-| POST   | `/api/matches/:id/predictions` | Submit prediction              |
-| GET    | `/api/matches/:id/leaderboard` | Retrieve leaderboard           |
-| GET    | `/api/matches/:id/chat`        | Retrieve chat messages         |
-| POST   | `/api/matches/:id/chat`        | Send chat message              |
-| GET    | `/api/auth/profile`            | Retrieve authenticated profile |
+### Authentication and Match APIs
 
-Authentication endpoints are available under `/api/auth`.
+| Method | Endpoint                        | Description                    |
+| ------ | ------------------------------- | ------------------------------ |
+| GET    | `/api/health`                 | Health check                   |
+| POST   | `/api/auth/signup`            | Register a user                |
+| POST   | `/api/auth/login`             | Authenticate a user            |
+| GET    | `/api/auth/profile`           | Retrieve authenticated profile |
+| GET    | `/api/matches`                | Retrieve available matches     |
+| GET    | `/api/matches/:id/balls`      | Retrieve ball history          |
+| GET    | `/api/matches/:id/commentary` | Retrieve commentary            |
+| POST   | `/api/matches/:id/ask`        | Ask match-related questions    |
+
+### Predictions and Chat
+
+| Method | Endpoint                         | Description            |
+| ------ | -------------------------------- | ---------------------- |
+| POST   | `/api/matches/:id/predictions` | Submit a prediction    |
+| GET    | `/api/matches/:id/leaderboard` | Retrieve leaderboard   |
+| GET    | `/api/matches/:id/chat`        | Retrieve chat messages |
+| POST   | `/api/matches/:id/chat`        | Send a chat message    |
+
+### Administrative APIs
+
+These endpoints require an authenticated ADMIN user.
+
+| Method | Endpoint                             | Description                      |
+| ------ | ------------------------------------ | -------------------------------- |
+| POST   | `/api/matches/:id/simulate`        | Trigger manual match simulation  |
+| POST   | `/api/admin/demo-simulator/pause`  | Pause automated demo simulation  |
+| POST   | `/api/admin/demo-simulator/resume` | Resume automated demo simulation |
+| GET    | `/api/admin/demo-simulator/status` | Check simulator status           |
+
+### WebSocket
+
+Connect using:
+
+```text
+ws://localhost:5000/ws?matchId=demo&since=0
+```
+
+The `since` parameter supports reconnect replay using the last received sequence number.
+
+Live ball updates include a monotonically increasing sequence number, allowing clients to process events in order and recover missed deliveries.
+
+## ODI Demo Match Logic
+
+The demo match follows a repeated 50-over ODI structure.
+
+1. The first innings begins with a maximum of 50 overs.
+2. The first innings ends after 10 wickets or 50 overs.
+3. An innings break occurs and the second-innings target is calculated.
+4. The second innings continues until the target is reached, the team is all out, or 50 overs are completed.
+5. The match result is calculated and displayed.
+6. A new ODI cycle starts automatically after the result display period.
+
+Each cycle has its own identifier through `cycleNumber`. Historical match data is retained rather than overwritten when a new cycle begins.
 
 ## Testing and Verification
+
+### Backend automated tests
+
+Run from the `server` directory:
+
+```bash
+npm test
+```
+
+The prediction service tests cover:
+
+- Run bucket classification.
+- Boundary values for all three prediction categories.
+- Exact prediction scoring.
+- Adjacent bucket scoring.
+- Completely incorrect prediction scoring.
+
+**Latest verification:**
+
+| Test                     | Result    |
+| ------------------------ | --------- |
+| Prediction service tests | 11 passed |
+| Failed tests             | 0         |
+
+### Additional development verification
 
 The following checks have been performed during development:
 
@@ -279,7 +400,7 @@ The following checks have been performed during development:
 | Prediction scoring                    | Passed  |
 | Chat rate limiting                    | Passed  |
 | Threat-message moderation             | Passed  |
-| Admin simulation                      | Passed  |
+| Admin simulation authorization        | Passed  |
 | FAN authorization restriction         | Passed  |
 | Unauthenticated access restriction    | Passed  |
 | Protected profile endpoint            | Passed  |
@@ -289,14 +410,13 @@ The following checks have been performed during development:
 | Production preview                    | Passed  |
 | Mobile responsiveness                 | Checked |
 
-The 50-client tests were conducted locally. They do not establish production capacity for 100,000 simultaneous users.
+The 50-client WebSocket tests were conducted locally. They do not establish production capacity for 100,000 simultaneous users.
 
 ## Production Build
 
-Build the frontend:
+Build the frontend from the `client` directory:
 
 ```bash
-cd client
 npm run build
 ```
 
@@ -306,11 +426,13 @@ Preview the production build:
 npm run preview
 ```
 
+The latest verified frontend build completed successfully using Vite.
+
 ## Scalability Considerations
 
 The current application demonstrates real-time broadcasting to 50 simultaneous local WebSocket clients.
 
-For larger production deployments, further infrastructure can include:
+Potential improvements for larger production deployments include:
 
 - Redis Pub/Sub for communication across multiple WebSocket servers.
 - Load balancing for distributing client connections.
@@ -318,7 +440,7 @@ For larger production deployments, further infrastructure can include:
 - Database indexing and query optimization.
 - Monitoring and centralized logging.
 
-These are production-scaling considerations rather than currently implemented features.
+These are future production-scaling considerations and are not represented as currently implemented features.
 
 ## Future Enhancements
 
@@ -331,5 +453,4 @@ These are production-scaling considerations rather than currently implemented fe
 
 ## Project Objective
 
-The objective of Krikbuzz Live is to demonstrate how modern full-stack technologies, real-time communication, AI integration and interactive user experiences can be combined to build an engaging live cricket platform.
-
+Krikbuzz Live demonstrates how modern full-stack technologies, real-time communication, database persistence, AI integration and interactive user experiences can be combined to build an engaging live cricket platform.
